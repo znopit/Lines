@@ -11,7 +11,7 @@
     Evan:   { full: 'Evan J. Mercer',   color: '#5E6B33', object: 'Save files',     objectZh: '存档',     alias: ['evan', '埃文'] },
     Hudson: { full: 'Hudson M. Foster', color: '#7B2236', object: 'Diary',          objectZh: '日记',     alias: ['hudson', '哈德森'] },
   };
-  const APP_VERSION = '2026-11-17 · 30';
+  const APP_VERSION = '2026-12-09 · 31';
   const ORDER = ['Leon', 'Zoi', 'Evan', 'Hudson'];
   const DEFAULT_COLORS = Object.fromEntries(ORDER.map((c) => [c, CHARS[c].color]));
   // The two home-page accents: the round dot on Main line and the solid Studies block.
@@ -1245,7 +1245,9 @@
 
   function viewMain(arcName, params) {
     if (!LIB.arcs.length) return shell(pageTitle('Main line', 'The chapters that form the main thread.') + emptyState('No main line files yet. Files whose name contains 主线 are split into chapters automatically.'));
-    const open = arcName || (LIB.arcs[LIB.arcs.length - 1] || {}).name;
+    // With no arc named, open the arc of the chapter read last; the newest arc only when nothing has been read.
+    const lastCh = LIB.byId.get(store('lines:last-ch'));
+    const open = arcName || (lastCh && lastCh.arc) || (LIB.arcs[LIB.arcs.length - 1] || {}).name;
     const f = MAIN_FILTERS.find((x) => x.key === (params && params.get('f')));
     const filters = `<div class="filters"><a href="#/main" class="${!f ? 'on' : ''}">All</a>${MAIN_FILTERS.map((x) => `<a href="#/main?f=${x.key}" class="${f === x ? 'on' : ''}">${dashes(x.chars, 'dashes sm')}${esc(x.label)}</a>`).join('')}</div>`;
     const body = LIB.arcs.map((a) => {
@@ -1256,7 +1258,7 @@
         <summary><span class="arc-title">${esc(a.name)}<sup>${a.range ? a.range.join('–') : ''}</sup></span><span class="arc-count">${list.length}</span></summary>
         ${ov ? `<a class="arc-ov" href="#/doc/${enc(ov.id)}">Overview ↗</a>` : ''}
         ${a.intro ? `<details class="notes"><summary>About this arc</summary><div class="body">${formatBody(a.intro, { speakers: false })}</div></details>` : ''}
-        <div class="rows">${list.map((c) => rowHTML(c)).join('')}</div>
+        <div class="rows">${list.map((c) => (c === lastCh ? rowHTML(c).replace('class="row', 'class="row last-read') : rowHTML(c))).join('')}</div>
       </details>`;
     }).join('');
     return shell(pageTitle('Main line', 'The chapters that form the main thread.') + filters + `<div class="arcs-list">${body}</div>`);
@@ -1311,9 +1313,12 @@
     return nav ? nav.name : 'Back';
   }
 
-  function readerActions(back, backLabel) {
+  // prev / next: [href, name] of the neighbouring pieces, shown as two quiet arrows at the end of the bar.
+  function readerActions(back, backLabel, prev, next) {
     if (ORIGIN && ORIGIN !== location.hash) { back = ORIGIN; backLabel = originLabel(ORIGIN); }
-    return `<div class="rbar"><a href="${back}">← ${esc(backLabel)}</a><span><button class="linkbtn" data-act="copy">Copy</button><button class="linkbtn" data-act="save-txt">Save .txt</button></span></div>`;
+    const step = (to, arrow, word) => (to ? `<a class="rstep" href="${to[0]}" aria-label="${word}: ${esc(to[1])}">${arrow}</a>` : `<span class="rstep off" aria-hidden="true">${arrow}</span>`);
+    const steps = prev || next ? `<span class="rsteps">${step(prev, '←', 'Previous')}${step(next, '→', 'Next')}</span>` : '';
+    return `<div class="rbar"><a href="${back}">← ${esc(backLabel)}</a><span class="ractions"><button class="linkbtn" data-act="copy">Copy</button><button class="linkbtn" data-act="save-txt">Save .txt</button>${steps}</span></div>`;
   }
 
   function relatedFor(ep, exceptId) {
@@ -1368,13 +1373,14 @@
     const ch = LIB.byId.get(id);
     if (!ch) return viewMissing();
     store('lines:last', ch.id);
+    store('lines:last-ch', ch.id);
     const arc = LIB.arcs.find((a) => a.name === ch.arc);
     const pos = arc ? (arc.chapters.indexOf(ch) + 1) / arc.chapters.length : 0;
     const prev = LIB.chapters[ch.index - 1], next = LIB.chapters[ch.index + 1];
     CURRENT_TEXT = { title: ch.title + (ch.note ? ' ' + ch.note : ''), text: ch.text };
     CURRENT_CH = ch;
     return `${topbar()}<main class="wrap reader">
-      ${readerActions('#/main/' + enc(ch.arc), 'Main line')}
+      ${readerActions('#/main/' + enc(ch.arc), 'Main line', prev && ['#/ch/' + enc(prev.id), prev.label], next && ['#/ch/' + enc(next.id), next.label])}
       <div class="progress"><span style="width:${Math.round(pos * 100)}%;background:${CHARS.Leon.color}"></span><span style="width:${Math.round(pos * 100)}%;background:${CHARS.Zoi.color}"></span></div>
       <div class="rhead">
         <h1 class="bignum" aria-label="${esc(ch.title)}">(${ch.label})</h1>
@@ -1419,7 +1425,7 @@
     body = notesFold(sn.head, sn.tail) + body;
     const ch = chapterFor(d);
     return `${topbar()}<main class="wrap reader">
-      ${readerActions(back, backLabel)}
+      ${readerActions(back, backLabel, prev && ['#/doc/' + enc(prev.id), prev.title], next && ['#/doc/' + enc(next.id), next.title])}
       ${d.chars.length ? `<div class="progress">${d.chars.slice(0, 2).map((c) => `<span style="width:${Math.round(((i + 1) / siblings.length) * 100)}%;background:${charColor(c)}"></span>`).join('')}</div>` : ''}
       <div class="rhead">
         ${d.ep != null ? `<span class="bignum">(${d.epLabel})</span>` : `<span class="kicker">${TYPE_LABEL[d.type]}</span>`}

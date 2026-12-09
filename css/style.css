@@ -191,6 +191,13 @@ mark { background: #F1D9A8; color: inherit; }
 .reader { max-width: 720px; margin: 0 auto; }
 .rbar { display: flex; justify-content: space-between; align-items: center; font-size: 14px; min-height: 44px; }
 .rbar > a { min-height: 44px; display: inline-flex; align-items: center; }
+.ractions { display: inline-flex; align-items: center; }
+.rsteps { display: inline-flex; align-items: center; margin-left: 12px; padding-left: 4px; border-left: 1px solid var(--hair); }
+.rstep { display: inline-grid; place-items: center; width: 40px; min-height: 44px; font-family: var(--display); font-size: 17px; }
+.rstep.off { color: var(--hair); }
+.row.last-read .row-num { color: var(--ink); }
+.row.last-read { position: relative; }
+.row.last-read::before { content: ''; position: absolute; left: -13px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent-circle, #C9A45C); }
 .progress { position: relative; height: 8px; border-top: 1px solid var(--hair); margin-bottom: 8px; }
 .progress span { position: absolute; left: 0; height: 2px; }
 .progress span:first-child { top: -1px; }
